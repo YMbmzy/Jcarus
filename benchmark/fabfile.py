@@ -16,7 +16,7 @@ def local(ctx):
     bench_params = {
         'nodes': 4,
         'rate': 10000,
-        'tx_size': 256,
+        'tx_size': 16,
         'faults': 0,
         'duration': 30,
     }
@@ -25,7 +25,7 @@ def local(ctx):
             'node_sync_delay': 500,
             'timeout_delay': 1000,
             'sync_retry_delay': 10_000,
-            'max_payload_size': 1000,
+            'max_payload_size': 32, # payload digests in block: at most one
             'min_block_delay': 0,
             'network_delay': 10000, # message delay on the leaders' proposals during DDoS, valid when ddos is True
             'ddos': False, # True for DDoS attack on the leader, False otherwise
@@ -38,7 +38,7 @@ def local(ctx):
         'mempool': {
             'queue_capacity': 10_000,
             'sync_retry_delay': 100_000,
-            'max_payload_size': 256_000,
+            'max_payload_size': 16_000, # payload size: 1_000 txs of 16 B
             'min_block_delay': 0
         },
     }
@@ -108,7 +108,7 @@ def remote(ctx):
     ''' Run benchmarks on Alibaba Cloud '''
     bench_params = {
         'nodes': [4],
-        'rate': [450_000, 550_000],
+        'rate': [525_000, 550_000, 575_000],
         'tx_size': 16,
         'faults': 0,
         'duration': 100,
@@ -119,7 +119,7 @@ def remote(ctx):
             'node_sync_delay': 10_000,
             'timeout_delay': 10_000,
             'sync_retry_delay': 100_000,
-            'max_payload_size': 1_000, # size of payloads in block
+            'max_payload_size': 32, # payload digests in block: at most one
             'min_block_delay': 0, # minimum delay between blocks
             'network_delay': 20_000, # message delay on the leaders' proposals during DDoS
             'ddos': False, # True for DDoS attack on the leader, False otherwise

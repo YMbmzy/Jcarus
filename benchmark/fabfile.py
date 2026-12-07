@@ -107,8 +107,8 @@ def install(ctx):
 def remote(ctx):
     ''' Run benchmarks on Alibaba Cloud '''
     bench_params = {
-        'nodes': [4],
-        'rate': [525_000, 550_000, 575_000],
+        'nodes': [10],
+        'rate': [10_000, 18_000, 26_000, 34_000, 42_000, 50_000, 60_000, 70_000, 80_000],
         'tx_size': 16,
         'faults': 0,
         'duration': 100,

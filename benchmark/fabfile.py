@@ -17,7 +17,7 @@ def local(ctx):
         'nodes': 4,
         'rate': 10000,
         'tx_size': 16,
-        'faults': 0,
+        'faults': 0, # the last `faults` nodes are consensus-crashed (mempool and client still run)
         'duration': 30,
     }
     node_params = {
@@ -34,6 +34,7 @@ def local(ctx):
             'lambda': 10,
             'unstable_ddos': False,
             'unstable_delay': 500,
+            'block_delay_max': 0, # unstable network: each block recipient waits U[0, max] ms, 0 = off
         },
         'mempool': {
             'queue_capacity': 10_000,
@@ -110,7 +111,7 @@ def remote(ctx):
         'nodes': [10],
         'rate': [10_000, 18_000, 26_000, 34_000, 42_000, 50_000, 60_000, 70_000, 80_000],
         'tx_size': 16,
-        'faults': 0,
+        'faults': 0, # the last `faults` nodes are consensus-crashed (mempool and client still run)
         'duration': 100,
         'runs': 1,
     }
@@ -128,6 +129,7 @@ def remote(ctx):
             'lambda': 10,
             'unstable_ddos': False, # True for DDoS attack on the next leader, False otherwise
             'unstable_delay': 500, # Optimistic delay
+            'block_delay_max': 0, # unstable network: each block recipient waits U[0, max] ms, 0 = off
         },
         'mempool': {
             'queue_capacity': 100_000,

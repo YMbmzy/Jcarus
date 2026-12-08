@@ -112,6 +112,7 @@ class NodeParameters:
             inputs += [json['consensus']['ddos']]
             inputs += [json['consensus']['random_ddos']]
             inputs += [json['consensus']['random_ddos_chance']]
+            inputs += [json['consensus']['block_delay_max']]
             inputs += [json['mempool']['queue_capacity']]
             inputs += [json['mempool']['sync_retry_delay']]
             inputs += [json['mempool']['max_payload_size']]
@@ -126,7 +127,12 @@ class NodeParameters:
         self.timeout_delay = json['consensus']['timeout_delay'] 
         self.network_delay = json['consensus']['network_delay'] 
         self.ddos = json['consensus']['ddos']
+        self.block_delay_max = json['consensus']['block_delay_max']
         self.json = json
+
+    def set_faults(self, faults):
+        ''' The last `faults` nodes are consensus-crashed (see the consensus `crashed_nodes`). '''
+        self.json['consensus']['crashed_nodes'] = faults
 
     def print(self, filename):
         assert isinstance(filename, str)

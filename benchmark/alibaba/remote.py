@@ -226,12 +226,13 @@ class Bench:
         g = Group(*hosts, user=self.settings.ssh_user, connect_kwargs=self.connect)
         g.run(cmd, hide=True)
         
-        # Run the clients (they will wait for the nodes to be ready).
-        # Filter all faulty nodes from the client addresses (or they will wait
-        # for the faulty nodes to be online).
+        # Run the clients (they will wait for the nodes to be ready). Faulty
+        # nodes are booted too: only their consensus is crashed.
         committee = Committee.load(PathMaker.committee_file())
         addresses = [f'{x}:{self.settings.front_port}' for x in hosts]
-        rate_share = ceil(rate / committee.size())  # Take faults into account.
+        # Faulty nodes' clients send too, but only the honest ones count: the
+        # honest clients together send `rate`.
+        rate_share = ceil(rate / (committee.size() - bench_parameters.faults))
         timeout = node_parameters.timeout_delay
         node_sync = node_parameters.node_sync_delay
         client_logs = [PathMaker.client_log_file(i, ts) for i in range(len(hosts))]
@@ -321,10 +322,13 @@ class Bench:
         Print.info(f'{bench_parameters.faults} faults')
         Print.info(f'Timeout {node_parameters.timeout_delay} ms, Network delay {node_parameters.network_delay} ms')
         Print.info(f'DDOS attack {node_parameters.ddos}')
+        Print.info(f'Block delay max {node_parameters.block_delay_max} ms')
+
+        # Faulty nodes are booted, but their consensus sends no message.
+        node_parameters.set_faults(bench_parameters.faults)
 
         # Run benchmarks.
         for n in bench_parameters.nodes:
-            # Configure the full committee before omitting faulty nodes.
             hosts = selected_hosts[:n]
             try:
                 self._config(hosts, node_parameters)
@@ -335,10 +339,7 @@ class Bench:
             for r in bench_parameters.rate:
                 Print.heading(f'\nRunning {n} nodes (input rate: {r:,} tx/s)')
                 hosts = selected_hosts[:n]
-
-                # Do not boot faulty nodes.
                 faults = bench_parameters.faults
-                hosts = hosts[:n-faults]
 
                 ddos = node_parameters.ddos
 

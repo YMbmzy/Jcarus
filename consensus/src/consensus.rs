@@ -56,6 +56,11 @@ impl Consensus {
             "Consensus lambda set to {}",
             parameters.lambda
         );
+        info!("Consensus crashed nodes set to {}", parameters.crashed_nodes);
+        info!(
+            "Consensus block delay max set to {} ms",
+            parameters.block_delay_max
+        );
 
         let (tx_network, rx_network) = channel(10000);
         let (tx_net_smvba, rx_net_smvba) = channel(10000);
@@ -97,6 +102,12 @@ impl Consensus {
         // Make the mempool driver which will mediate our requests to the mempool.
         let mempool_driver = MempoolDriver::new(tx_consensus_mempool);
 
+        // The last `crashed_nodes` nodes (by id) are crashed: they send no consensus message.
+        let crashed = committee.id(name) >= committee.size().saturating_sub(parameters.crashed_nodes as usize);
+        if crashed {
+            info!("Crashed node: no consensus message is sent");
+        }
+
         // Custom filter to arbitrary delay network messages.
         Filter::run(
             rx_filter,
@@ -105,6 +116,7 @@ impl Consensus {
             tx_net_smvba,
             parameters.clone(),
             leader_elector.clone(),
+            crashed,
         ); //对消息进行延迟
 
         // Make the synchronizer, which asks other nodes for the blocks that

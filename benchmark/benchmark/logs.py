@@ -237,12 +237,19 @@ class LogParser:
     def process(cls, directory, faults=0, ddos=False):
         assert isinstance(directory, str)
 
+        # The last `faults` nodes are consensus-crashed: their logs (clients
+        # included) do not count, only the honest nodes' load and performance.
+        def honest(pattern):
+            files = glob(join(directory, pattern))
+            files.sort(key=lambda x: int(search(r'-(\d+)\.log$', x).group(1)))
+            return files[:len(files) - faults]
+
         clients = []
-        for filename in sorted(glob(join(directory, 'client-*.log'))):
+        for filename in honest('client-*.log'):
             with open(filename, 'r') as f:
                 clients += [f.read()]
         nodes = []
-        for filename in sorted(glob(join(directory, 'node-*.log'))):
+        for filename in honest('node-*.log'):
             with open(filename, 'r') as f:
                 nodes += [f.read()]
 

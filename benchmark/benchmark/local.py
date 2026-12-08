@@ -88,14 +88,15 @@ class LocalBench:
             committee = LocalCommittee(names, ids, self.BASE_PORT)
             committee.print(PathMaker.committee_file())
 
+            # Faulty nodes are booted, but their consensus sends no message.
+            self.node_parameters.set_faults(self.faults)
             self.node_parameters.print(PathMaker.parameters_file())
-
-            # Do not boot faulty nodes.
-            nodes = nodes - self.faults
 
             # Run the clients (they will wait for the nodes to be ready).
             addresses = committee.front
-            rate_share = ceil(rate / nodes)
+            # Faulty nodes' clients send too, but only the honest ones count:
+            # the honest clients together send `rate`.
+            rate_share = ceil(rate / (nodes - self.faults))
             timeout = self.node_parameters.timeout_delay
             node_sync = self.node_parameters.node_sync_delay
             client_logs = [PathMaker.client_log_file(i, self.ts) for i in range(nodes)]
@@ -113,6 +114,7 @@ class LocalBench:
             Print.info(f'{self.faults} faults')
             Print.info(f'Timeout {self.node_parameters.timeout_delay} ms, Network delay {self.node_parameters.network_delay} ms')
             Print.info(f'DDOS attack {self.node_parameters.ddos}')
+            Print.info(f'Block delay max {self.node_parameters.block_delay_max} ms')
 
             # Run the nodes.
             dbs = [PathMaker.db_path(i) for i in range(nodes)]

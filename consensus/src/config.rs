@@ -21,6 +21,14 @@ pub struct Parameters {
     pub lambda: u64,
     pub unstable_ddos: bool,
     pub unstable_delay: u64,
+    // Crash experiment: the last `crashed_nodes` nodes (by id) send no consensus message at all;
+    // their mempool is untouched. 0 disables it.
+    #[serde(default)]
+    pub crashed_nodes: u64,
+    // Unstable network: every recipient of a block gets it after its own uniform
+    // [0, block_delay_max] ms delay. 0 disables it.
+    #[serde(default)]
+    pub block_delay_max: u64,
 }
 
 impl Default for Parameters {
@@ -38,6 +46,8 @@ impl Default for Parameters {
             lambda: 10,
             unstable_ddos: false,
             unstable_delay: 500,
+            crashed_nodes: 0,
+            block_delay_max: 0,
         }
     }
 }

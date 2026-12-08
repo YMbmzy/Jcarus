@@ -111,8 +111,9 @@ impl Core {
         #[cfg(feature = "benchmark")]
         for tx in &payload.transactions {
             // Look for sample txs (they all start with 0) and gather their
-            // txs id (the next 8 bytes).
-            if tx[0] == 0u8 && tx.len() > 8 {
+            // txs id (the next 8 bytes). Check the length first: anything that
+            // reaches the client port, e.g. an empty frame, is a transaction.
+            if tx.len() > 8 && tx[0] == 0u8 {
                 if let Ok(id) = tx[1..9].try_into() {
                     // NOTE: This log entry is used to compute performance.
                     info!(
@@ -196,26 +197,20 @@ impl Core {
     }
 
     async fn get_payload(&mut self, max: usize) -> MempoolResult<Vec<Digest>> {
-        if self.opt_queue.is_empty() && self.pes_queue.is_empty() {
-            // #[cfg(feature = "benchmark")]
-            // info!("Empty!");
+        // Our full payloads first, oldest first. With none, seal the transactions we
+        // have so far (at most `max_payload_size`) rather than wait for a full payload:
+        // other nodes' payloads are only proposed when we have no transaction at all,
+        // since their authors propose them anyway.
+        let n = max / Digest::default().size();
+        let mut digests = self.opt_queue.take(n);
+        if digests.is_empty() {
             if let Some(payload) = self.payload_maker.make().await {
                 let digest = payload.digest();
                 self.process_own_payload(&digest, payload).await?;
-                return Ok(vec![digest]);
-            } else {
-                return Ok(Vec::new());
+                digests.push(digest);
             }
-        } 
-        // #[cfg(feature = "benchmark")]
-        // info!("Before:opt_queue_size: {}, pes_queue_size: {}", self.opt_queue.len(), self.pes_queue.len());
-        // Own payloads first, then other nodes' payloads; oldest first in each.
-        let digest_len = Digest::default().size();
-        let mut digests = self.opt_queue.take(max / digest_len);
-        let remaining = max / digest_len - digests.len();
-        digests.extend(self.pes_queue.take(remaining));
-        // #[cfg(feature = "benchmark")]
-        // info!("After:opt_queue_size: {}, pes_queue_size: {}", self.opt_queue.len(), self.pes_queue.len());
+        }
+        digests.extend(self.pes_queue.take(n - digests.len()));
         Ok(digests)
     }
 

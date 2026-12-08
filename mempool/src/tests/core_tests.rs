@@ -1,5 +1,6 @@
 use super::*;
 use crate::common::{committee, keys, payload};
+use crypto::Signature;
 use crate::messages::Transaction;
 use crypto::SignatureService;
 use std::fs;
@@ -24,7 +25,7 @@ async fn core(
 
     let (name, secret) = keys().pop().unwrap();
     let parameters = Parameters {
-        queue_capacity: 1,
+        queue_capacity: 10,
         sync_retry_delay: 10_000,
         max_payload_size: 1,
         min_block_delay: 0,
@@ -115,4 +116,61 @@ async fn get_payload() {
     tx_consensus.send(message).await.unwrap();
     let result = receiver.await.unwrap();
     assert_eq!(result, vec![payload().digest()]);
+}
+
+// A payload of another node.
+fn others_payload() -> Payload {
+    let (author, secret) = keys().remove(0);
+    let payload = Payload {
+        transactions: vec![vec![2u8]],
+        author,
+        signature: Signature::default(),
+    };
+    let signature = Signature::new(&payload.digest(), &secret);
+    Payload {
+        signature,
+        ..payload
+    }
+}
+
+async fn get(tx_consensus: &Sender<ConsensusMempoolMessage>) -> Vec<Digest> {
+    let (sender, receiver) = oneshot::channel();
+    let message = ConsensusMempoolMessage::Get(32, sender);
+    tx_consensus.send(message).await.unwrap();
+    receiver.await.unwrap()
+}
+
+#[tokio::test]
+async fn get_partial_payload_before_others() {
+    // Run the core.
+    let path = ".db_test_get_partial_payload_before_others";
+    let (_rx_network, tx_core, tx_consensus, tx_client) = core(path).await;
+
+    // Queue a payload of another node, and send a transaction that does not fill a payload.
+    tx_core.send(MempoolMessage::Payload(others_payload())).await.unwrap();
+    tx_client.send(vec![1u8]).await.unwrap();
+    sleep(Duration::from_millis(50)).await;
+
+    // Our transaction is sealed right away (`payload()` holds it), before the other payload.
+    assert_eq!(get(&tx_consensus).await, vec![payload().digest()]);
+
+    // With no transaction of ours left, the other node's payload is proposed.
+    assert_eq!(get(&tx_consensus).await, vec![others_payload().digest()]);
+    assert!(get(&tx_consensus).await.is_empty());
+}
+
+#[tokio::test]
+async fn seal_empty_transaction() {
+    // Run the core.
+    let path = ".db_test_seal_empty_transaction";
+    let (_rx_network, _tx_core, tx_consensus, tx_client) = core(path).await;
+
+    // An empty frame on the client port is an empty transaction: sealing it with other
+    // transactions (and looking for sample transactions with the benchmark feature) must
+    // not crash the mempool.
+    tx_client.send(Vec::new()).await.unwrap();
+    tx_client.send(vec![1u8]).await.unwrap();
+    sleep(Duration::from_millis(50)).await;
+    assert_eq!(get(&tx_consensus).await.len(), 1);
+    assert!(get(&tx_consensus).await.is_empty());
 }

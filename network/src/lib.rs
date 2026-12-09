@@ -29,11 +29,20 @@ pub struct NetMessage(pub Bytes, pub Vec<SocketAddr>);
 
 pub struct NetSender {
     transmit: Receiver<NetMessage>, //先将要发送的消息缓存在channel中
+    nodelay: bool,
 }
 
 impl NetSender {
     pub fn new(transmit: Receiver<NetMessage>) -> Self {
-        Self { transmit }
+        Self {
+            transmit,
+            nodelay: false,
+        }
+    }
+
+    pub fn with_nodelay(mut self) -> Self {
+        self.nodelay = true;
+        self
     }
 
     // We keep alive one TCP connection per peer, each of which is handled
@@ -51,7 +60,7 @@ impl NetSender {
                 };
                 if spawn {
                     //如果不存在则创建一个新的连接
-                    let tx = Self::spawn_worker(address).await;
+                    let tx = Self::spawn_worker(address, self.nodelay).await;
                     if let Ok(()) = tx.send(bytes.clone()).await {
                         senders.insert(address, tx);
                     }
@@ -60,7 +69,7 @@ impl NetSender {
         }
     }
 
-    async fn spawn_worker(address: SocketAddr) -> Sender<Bytes> {
+    async fn spawn_worker(address: SocketAddr, nodelay: bool) -> Sender<Bytes> {
         //新建立一个连接
         // Each worker handle a TCP connection with on address.
         let (tx, mut rx) = channel(10000);
@@ -75,6 +84,11 @@ impl NetSender {
                     return;
                 }
             };
+            if nodelay {
+                if let Err(e) = stream.set_nodelay(true) {
+                    warn!("Failed to enable TCP_NODELAY for {}: {}", address, e);
+                }
+            }
             let mut transport = Framed::new(stream, LengthDelimitedCodec::new());
             while let Some(message) = rx.recv().await {
                 //如果有消息就发送给对方

@@ -86,12 +86,13 @@ impl Consensus {
             smvba_receiver.run().await;
         });
 
-        let mut network_sender = NetSender::new(rx_network);
+        // Send consecutive consensus messages without waiting for a previous TCP ACK.
+        let mut network_sender = NetSender::new(rx_network).with_nodelay();
         tokio::spawn(async move {
             network_sender.run().await;
         });
 
-        let mut network_sender_smvba = NetSender::new(rx_net_smvba);
+        let mut network_sender_smvba = NetSender::new(rx_net_smvba).with_nodelay();
         tokio::spawn(async move {
             network_sender_smvba.run().await;
         });
